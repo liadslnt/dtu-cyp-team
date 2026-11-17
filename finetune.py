@@ -98,6 +98,10 @@ def train_torch(cfg, train, val, targets, task, data, out):
     optimizer = torch.optim.AdamW(model.param_groups(), weight_decay=cfg.train.weight_decay)
     best = float('inf')
     for epoch in range(1, cfg.train.epochs + 1):
+        freeze_epochs = cfg.train.get('freeze_epochs', 0)
+        frozen = epoch <= freeze_epochs
+        if freeze_epochs and hasattr(model, 'encoder'):
+            model.encoder.requires_grad_(not frozen)
         model.train()
         loss_sum, observed = 0., 0
         for batch in train_loader:
@@ -120,7 +124,7 @@ def train_torch(cfg, train, val, targets, task, data, out):
         if primary is None:
             raise ValueError('Validation metric undefined; check endpoint coverage and split')
         selection = primary if task == 'regression' else -primary
-        record = {'epoch': epoch, 'train_loss': loss_sum / observed, **score}
+        record = {'epoch': epoch, 'frozen': frozen, 'train_loss': loss_sum / observed, **score}
         with (out / 'history.jsonl').open('a') as f:
             f.write(json.dumps(record) + '\n')
         print(json.dumps(record), flush=True)
