@@ -1,0 +1,4 @@
+# Shared trunk + one independent head per target.
+type: per_target
+hidden_dim: 512
+dropout: 0.1

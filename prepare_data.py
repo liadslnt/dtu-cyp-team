@@ -11,19 +11,18 @@ import urllib.request
 
 import numpy as np
 import pandas as pd
-from atom_jepa.conformers import smiles_to_samples
 from rdkit import Chem, rdBase
 from sklearn.model_selection import GroupShuffleSplit
 
 DATA_REVISION = '146282d2ce1532f1803679a834a9bec9dac1e482'
-ATOM_JEPA_VERSION = importlib.metadata.version('atom-jepa')
 REG = [f'{c}_pIC50_direct_inhibition' for c in ['CYP1A2', 'CYP2C9', 'CYP2D6', 'CYP3A4']]
 CLS = ['CYP2D6_is_TDI', 'CYP3A4_is_TDI']
 FILES = ['cyp-challenge-TRAIN_inhibition.csv', 'cyp-challenge-TRAIN_TDI.csv']
 TASK_LABELS = {'regression': REG, 'classification': CLS}
 
-
+#put the import here so i can run chemeleon without problem
 def conformer(job):
+    from atom_jepa.conformers import smiles_to_samples
     key, smiles, folder, seed = job
     path = Path(folder) / f'{key}.npz'
     if path.exists():
@@ -81,6 +80,9 @@ def main():
         (args.limit is not None and args.limit < 3)):
         p.error('Use positive fractions summing to < 1, workers >= 1, limit >= 3 and a valid seed')
     args.out.mkdir(parents=True, exist_ok=True)
+    # Only check the Atom-JEPA version during data preparation, so CheMeleon can import REG and CLS without Atom-JEPA installed.
+    ATOM_JEPA_VERSION = importlib.metadata.version('atom-jepa')
+
     config = {'data_revision': DATA_REVISION, 'seed': args.seed,
               'val_fraction': args.val_fraction, 'test_fraction': args.test_fraction,
               'limit': args.limit, 'rdkit': rdBase.rdkitVersion,
