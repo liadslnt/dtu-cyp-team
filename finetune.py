@@ -16,7 +16,7 @@ import pandas as pd
 import torch
 from torch import nn
 from sklearn.metrics import matthews_corrcoef, mean_absolute_error, r2_score, roc_auc_score, average_precision_score
-from models import MODELS
+from models import get_model_class
 from models.gbm import LightGBMModel
 from prepare_data import REG, CLS
 
@@ -83,7 +83,7 @@ def train_torch(cfg, train, val, targets, task, data, out):
     """Trains a torch model with the epoch loop; returns a function frame -> predictions."""
     if cfg.train.epochs < 1 or cfg.train.batch_size < 1:
         raise ValueError('epochs and batch_size must be positive')
-    model = MODELS[cfg.model.type](cfg.model, cfg.readout, len(targets), data, cfg.device)
+    model = get_model_class(cfg.model.type)(cfg.model, cfg.readout, len(targets), data, cfg.device)
     model.fit_preprocessing(train)  # Feature scaling etc. is fitted on the training split ONLY.
     mean = torch.zeros(len(targets), device=model.device)
     std = torch.ones_like(mean)
@@ -138,6 +138,17 @@ def train_torch(cfg, train, val, targets, task, data, out):
 def cfg_dict(cfg):
     return OmegaConf.to_container(cfg, resolve=True)
 
+def installed_versions(packages):
+    versions = {}
+
+    for package in packages:
+        try:
+            versions[package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            versions[package] = None
+
+    return versions
+
 
 @hydra.main(config_path='conf', config_name='config', version_base='1.3')
 def main(cfg):
@@ -172,7 +183,8 @@ def main(cfg):
     packages = ['torch', 'atom-jepa', 'rdkit', 'numpy', 'pandas', 'scikit-learn', 'hydra-core',
                 'descriptastorus', 'lightgbm']
     config.update(targets=targets, output_dir=str(out),
-                  versions={k: importlib.metadata.version(k) for k in packages},
+    # Record installed package versions without failing if a model-specific dependency is missing.
+                  versions=installed_versions(packages),
                   preparation=json.loads((data / 'manifest.json').read_text()),
                   split_sha256={name: hashlib.sha256((data / task / f'{name}.csv').read_bytes()).hexdigest()
                                 for name in ['train', 'val', 'test']})
