@@ -2,6 +2,7 @@
 
 To add a head, write a class taking (in_dim, n_targets, **options), register it in
 READOUTS and add conf/readout/<name>.yaml. Use it with e.g. readout=<name>."""
+import torch
 from torch import nn
 
 
@@ -28,8 +29,31 @@ class MLPReadout(nn.Module):
     def forward(self, x):
         return self.mlp(x)
 
+class PerTargetReadout(nn.Module):
+    """Shared trunk followed by one independent head per target."""
 
-READOUTS = {'linear': LinearReadout, 'mlp': MLPReadout}
+    def __init__(self, in_dim, n_targets, hidden_dim=512, dropout=0.1):
+        super().__init__()
+        self.trunk = nn.Sequential(
+            nn.Linear(in_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+        )
+        self.heads = nn.ModuleList([
+            nn.Sequential(
+                nn.Linear(hidden_dim, hidden_dim // 2),
+                nn.ReLU(),
+                nn.Dropout(dropout),
+                nn.Linear(hidden_dim // 2, 1),
+            )
+            for _ in range(n_targets)
+        ])
+
+    def forward(self, x):
+        h = self.trunk(x)
+        return torch.cat([head(h) for head in self.heads], dim=-1)
+
+READOUTS = {'linear': LinearReadout, 'mlp': MLPReadout, 'per_target': PerTargetReadout}
 
 
 def build_readout(cfg, in_dim, n_targets):

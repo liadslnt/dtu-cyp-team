@@ -6,3 +6,8 @@ data/
 runs/
 outputs/*
 !outputs/.gitkeep
+runs/
+.hf_cache/
+outputs/
+*.png
+finetune_cpu.sh
